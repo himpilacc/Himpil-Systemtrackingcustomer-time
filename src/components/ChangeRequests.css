@@ -1,0 +1,29 @@
+.cr { max-width: 900px; }
+.cr h3 { margin: 24px 0 10px; }
+.cr .cr-card { background: rgba(255,255,255,.75); border: 1px solid #dde3ec; border-radius: 14px; padding: 16px; margin: 0 0 12px; }
+.cr .cr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px; }
+.cr .cr-wide { grid-column: 1 / -1; }
+.cr label { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 14px; color: #47546a; text-align: left; }
+.cr input, .cr select { box-sizing: border-box; width: 100%; height: 42px; margin: 0; padding: 0 12px; font: inherit; color: #17202e; background: #fff; border: 1px solid #c5cedb; border-radius: 10px; }
+.cr input:focus, .cr select:focus { outline: 2px solid #9db6f2; outline-offset: 1px; }
+.cr input:disabled, .cr select:disabled { opacity: .65; }
+.cr .cr-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.cr .cr-who { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; min-width: 0; text-align: left; color: #17202e; overflow-wrap: anywhere; }
+.cr .cr-who span { color: #5a677c; font-size: 14px; }
+.cr .cr-tag { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: #fff3d6; color: #8a5a00; }
+.cr .cr-tag.good { background: #dcf3e6; color: #146c43; }
+.cr .cr-tag.bad { background: #fde3e3; color: #a12622; }
+.cr .cr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cr .cr-btn { height: 42px; margin: 0; padding: 0 18px; font: inherit; cursor: pointer; background: #fff; color: #17202e; border: 1px solid #c5cedb; border-radius: 10px; transition: transform .08s, filter .15s, background-color .15s; }
+.cr .cr-btn.solid { background: #2456d6; border-color: #2456d6; color: #fff; font-weight: 600; }
+.cr .cr-btn.danger { color: #a12622; border-color: #e4b4b2; }
+.cr .cr-btn.cr-full { width: 100%; }
+.cr .cr-btn:hover:not(:disabled) { filter: brightness(.95); }
+.cr .cr-btn:active:not(:disabled) { transform: scale(.96); }
+.cr .cr-btn:disabled { opacity: .6; cursor: wait; }
+.cr .cr-alert { padding: 10px 14px; border-radius: 10px; margin: 0 0 14px; }
+.cr .cr-alert.good { background: #dcf3e6; color: #146c43; }
+.cr .cr-alert.bad { background: #fde3e3; color: #a12622; }
+.cr .cr-empty { color: #5a677c; margin: 0 0 12px; }
+.cr .cr-spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cr-spin .7s linear infinite; }
+@keyframes cr-spin { to { transform: rotate(360deg); } }
