@@ -93,53 +93,75 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
     run(async () => {
       const s = seats.find((x) => x.id === id);
       if (!s) throw new Error('Seat not found');
-      await api.post('/stays', { seat_id: s.apiId, customer_name: customer, package_hours: packageHours });
-      await reload();
+      const { data: stay } = await api.post('/stays', { seat_id: s.apiId, customer_name: customer, package_hours: packageHours });
+      // Show the running timer right away from the server's reply (its time-in),
+      // then refresh every seat in the background.
+      setSeats(seats.map((x) => (x.id === id ? {
+        ...x,
+        status: 'occupied',
+        reservation: null,
+        session: {
+          stayId: stay.id,
+          customer: stay.customer_name,
+          packageHours: stay.package_hours,
+          startedAt: Date.parse(stay.started_at),
+          endedAt: null,
+          state: 'active',
+          totalCentavos: null,
+        },
+      } : x)));
       setPanel(null);
+      reload().catch(() => {});
     });
 
-  const end = (id) =>
-    run(async () => {
-      const s = seats.find((x) => x.id === id).session;
-      try {
-        const { data: stay } = await api.post(`/stays/${s.stayId}/end`);
-        await reload();
-        const frozen = Math.floor((Date.parse(stay.ended_at) - Date.parse(stay.started_at)) / 1000);
-        setPanel({ id, step: 'pay', frozen });
-      } catch (e) {
-        // The server already ended it (another device, or an earlier click): go to payment
-        if (e.response?.status === 409) {
-          const list = await reload();
-          const fresh = list.find((x) => x.id === id);
-          if (fresh?.session?.state === 'ended' && fresh.session.endedAt) {
-            setPanel({ id, step: 'pay', frozen: frozenOf(fresh.session) });
-            return;
-          }
-          if (!fresh?.session) { setPanel(null); throw new Error('This session was already paid.'); }
-        }
-        throw e;
-      }
-    });
-
+  // Time-out happens here: the clock runs until the payment is recorded
   const confirm = (s, bill, method, extra) =>
     run(async () => {
+      let session = s.session;
+      let ended = null; // server stay after ending it now
+      if (session.state !== 'ended') {
+        try {
+          const { data } = await api.post(`/stays/${session.stayId}/end`);
+          ended = data;
+        } catch (e) {
+          // Already ended elsewhere: carry on with the saved bill
+          if (e.response?.status !== 409) throw e;
+          const list = await reload();
+          const fresh = list.find((x) => x.id === s.id);
+          if (!fresh?.session || fresh.session.state !== 'ended') throw e;
+          session = fresh.session;
+        }
+      }
+      const startedMs = ended ? Date.parse(ended.started_at) : session.startedAt;
+      const endedMs = ended ? Date.parse(ended.ended_at) : session.endedAt;
+      const total = Number(ended ? ended.total_centavos : session.totalCentavos);
+      const frozen = Math.max(0, Math.floor((endedMs - startedMs) / 1000));
+
+      // The bill can grow by a few seconds before the click lands: ask for the final amount
+      if (method === 'cash' && extra.cash < total) {
+        await reload();
+        setPanel({ id: s.id, step: 'pay', frozen });
+        setError(`Time moved on while you were paying. The final total is ${formatPeso(total)}. Enter at least that amount.`);
+        return;
+      }
+
       const body = { method };
       if (method === 'cash') body.cash_received = extra.cash / 100; // the API expects pesos
       else {
         body.gcash_ref = extra.ref;
         if (extra.qrId) body.qr_id = extra.qrId; // the QR the customer was shown
       }
-      const { data } = await api.post(`/stays/${s.session.stayId}/pay`, body);
+      const { data } = await api.post(`/stays/${session.stayId}/pay`, body);
       const p = data.payment;
       const st = data.stay;
       const sale = {
         id: p.receipt_no,
         seat: s.name,
-        customer: s.session.customer,
-        packageHours: s.session.packageHours,
+        customer: session.customer,
+        packageHours: session.packageHours,
         timeIn: Date.parse(st.started_at),
         timeOut: Date.parse(st.ended_at),
-        elapsed: extra.frozen,
+        elapsed: frozen,
         packageCentavos: st.package_centavos,
         overtimeCentavos: st.overtime_centavos,
         total: p.amount_centavos,
@@ -148,7 +170,7 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
         qrId: p.payment_qr_id ?? null,
         qrLabel: extra.qrLabel ?? null,
         cash: extra.cash,
-        change: extra.change,
+        change: method === 'cash' ? extra.cash - p.amount_centavos : 0,
         staff: user.name,
       };
       setSales((a) => [...a, sale]);
@@ -217,7 +239,7 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
       {seat && (
         <Panel key={seat.id + panel.step} seat={seat} step={panel.step} frozen={panel.frozen} sale={panel.sale} now={now}
           qr={qr} busy={busy} error={error}
-          onClose={closePanel} onStart={start} onEnd={end} onConfirm={confirm}
+          onClose={closePanel} onStart={start} onConfirm={confirm}
           onReserve={reserve} onCancelReserve={cancelReservation} onStep={goStep} />
       )}
     </>
