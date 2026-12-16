@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { api, mapSeat, errMsg } from '../api';
 import { formatPeso } from '../utils/billing';
-import { LABEL, dayKey, info } from '../utils/common';
+import { LABEL, info } from '../utils/common';
 import SeatCard from './SeatCard';
 import Panel from './Panel';
 
 // The live floor: sales strip, seat grid, and the start / reserve / end / pay panel.
 // Used by both the admin and staff dashboards.
-export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
+export default function Floor({ seats, setSeats, setSales, user, now }) {
   const [filter, setFilter] = useState('all');
   const [panel, setPanel] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -16,8 +16,17 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   const state = (s) => info(s, now).state;
   const count = (f) => seats.filter((s) => f === 'all' || state(s) === f).length;
   const shown = seats.filter((s) => filter === 'all' || state(s) === filter);
-  const today = sales.filter((x) => dayKey(x.timeOut) === dayKey(now));
-  const sum = (m) => today.filter((x) => !m || x.method === m).reduce((a, x) => a + x.total, 0);
+
+  // Today's totals come from the server, refreshed every time the seats reload
+  const [today, setToday] = useState(null);
+  useEffect(() => {
+    let stale = false;
+    api.get('/reports/today')
+      .then(({ data }) => { if (!stale) setToday(data); })
+      .catch((e) => console.error('sales totals failed:', e));
+    return () => { stale = true; };
+  }, [seats]);
+  const money = (v) => (today ? formatPeso(v) : '–');
 
   const seat = panel && seats.find((s) => s.id === panel.id);
 
@@ -121,10 +130,10 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   return (
     <>
       <section className="strip" aria-label="Today's sales">
-        <div><span>Sales today</span><b>{formatPeso(sum())}</b></div>
-        <div><span>Cash</span><b>{formatPeso(sum('cash'))}</b></div>
-        <div><span>GCash</span><b>{formatPeso(sum('gcash'))}</b></div>
-        <div><span>Sessions done</span><b>{today.length}</b></div>
+        <div><span>Sales today</span><b>{money(today?.total_centavos)}</b></div>
+        <div><span>Cash</span><b>{money(today?.cash_centavos)}</b></div>
+        <div><span>GCash</span><b>{money(today?.gcash_centavos)}</b></div>
+        <div><span>Sessions done</span><b>{today?.sessions ?? '–'}</b></div>
       </section>
 
       <nav className="tabs" aria-label="Filter seats">
