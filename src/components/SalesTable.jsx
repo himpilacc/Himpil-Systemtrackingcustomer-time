@@ -20,8 +20,10 @@ export default function SalesTable({ rows }) {
               <td>{fmtTime(s.timeIn)} – {fmtTime(s.timeOut)}</td>
               <td>{s.packageHours}h</td>
               <td>{s.method === 'cash' ? 'Cash' : `GCash · ${s.ref}`}</td>
-              <td className="num">{formatPeso(s.total)}</td>
-              <td className="no-print"><button className="ghost" onClick={() => printReceipt(s)}>Receipt</button></td>
+              <td className="num">{s.voided ? 'Voided' : formatPeso(s.total)}</td>
+              <td className="no-print">
+                {!s.voided && <button className="ghost" onClick={() => printReceipt(s)}>Receipt</button>}
+              </td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan="8" className="empty">No transactions.</td></tr>}

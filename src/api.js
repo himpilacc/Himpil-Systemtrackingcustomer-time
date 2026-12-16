@@ -65,3 +65,9 @@ export const mapRates = (plans) =>
       },
     ])
   );
+
+// Sales and change requests, shared by every device
+export const fetchRecords = async () => {
+  const [s, r] = await Promise.all([api.get('/sales'), api.get('/change-requests')]);
+  return { sales: s.data, requests: r.data };
+};

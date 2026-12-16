@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNow, useStored, saveRates } from './utils/common';
+import { useNow, saveRates } from './utils/common';
 import { ensureSeed, restoreSession, logout } from './utils/auth';
 import useIdleLogout from './utils/useIdleLogout';
-import { api, mapSeat, mapRates } from './api';
+import { api, mapSeat, mapRates, fetchRecords } from './api';
 import Login from './components/Login';
 import AdminDashboard from './admin/AdminDashboard';
 import StaffDashboard from './staff/StaffDashboard';
@@ -11,8 +11,8 @@ import './App.css';
 export default function App() {
   const now = useNow();
   const [seats, setSeats] = useState([]);
-  const [sales, setSales] = useStored('himpil.sales', []);
-  const [requests, setRequests] = useStored('himpil.requests', []);
+  const [sales, setSales] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -46,6 +46,8 @@ export default function App() {
     logout();
     setUser(null);
     setSeats([]);
+    setSales([]);
+    setRequests([]);
   }, []);
 
   useIdleLogout(!!user, handleLogout);
@@ -63,12 +65,25 @@ export default function App() {
     }
   }, [handleLogout]);
 
+  const loadRecords = useCallback(async () => {
+    try {
+      const data = await fetchRecords();
+      setSales(data.sales);
+      setRequests(data.requests);
+    } catch (e) {
+      console.error('records failed:', e);
+      if (e.response?.status === 401) handleLogout();
+    }
+  }, [handleLogout]);
+
   useEffect(() => {
     if (!user) return;
     load();
+    loadRecords();
     const t = setInterval(load, 10000);
-    return () => clearInterval(t);
-  }, [user, load]);
+    const u = setInterval(loadRecords, 30000);
+    return () => { clearInterval(t); clearInterval(u); };
+  }, [user, load, loadRecords]);
 
   if (!ready) return <p style={{ padding: 16 }}>Loading...</p>;
 
