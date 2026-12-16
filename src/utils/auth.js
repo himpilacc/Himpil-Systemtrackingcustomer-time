@@ -43,7 +43,14 @@ export function logout() {
   localStorage.removeItem(ACTIVE_KEY);
 }
 
-// Staff accounts are not connected to the server yet
-export const listUsers = () => [];
-export async function addUser() { throw new Error('Staff accounts are not connected to the server yet.'); }
-export async function updateUser() { throw new Error('Staff accounts are not connected to the server yet.'); }
+// Staff accounts
+const call = async (request) => {
+  try {
+    return (await request).data;
+  } catch (e) {
+    throw new Error(errMsg(e));
+  }
+};
+export const listUsers = () => call(api.get('/users'));
+export const addUser = (user) => call(api.post('/users', user));
+export const updateUser = (id, changes) => call(api.put(`/users/${id}`, changes));

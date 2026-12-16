@@ -1,9 +1,9 @@
 import { useState } from 'react';
+import { api, mapSeat, errMsg } from '../api';
 import { RATES, TYPES, LABEL, info, saveRates } from '../utils/common';
 import { packageList } from '../utils/billing';
 
 const SOFT_LIMIT = 30;
-const newId = () => 'X' + crypto.randomUUID().slice(0, 8);
 
 const toDraft = () =>
   Object.fromEntries(
@@ -16,6 +16,8 @@ const toDraft = () =>
       },
     ])
   );
+
+const whole = (v) => v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0;
 
 function RatesEditor() {
   const [draft, setDraft] = useState(toDraft);
@@ -32,35 +34,35 @@ function RatesEditor() {
   const delPkg = (t, i) =>
     setDraft((d) => ({ ...d, [t]: { ...d[t], packages: d[t].packages.filter((_, j) => j !== i) } }));
 
-  const save = () => {
+  const save = async () => {
     const next = {};
     for (const t of Object.keys(TYPES)) {
       const d = draft[t];
-      const proRata = Number(d.proRata);
-      const overtime = Number(d.overtime);
-      if (d.proRata === '' || d.overtime === '' || !(proRata >= 0) || !(overtime >= 0)) {
-        return setMsg(`${TYPES[t]}: enter valid hourly rates.`);
-      }
+      if (!whole(d.proRata) || !whole(d.overtime)) return setMsg(`${TYPES[t]}: enter hourly rates in whole pesos.`);
       const packages = {};
       for (const p of d.packages) {
         const h = Number(p.hours);
-        const price = Number(p.price);
-        if (!(h > 0) || p.price === '' || !(price >= 0)) return setMsg(`${TYPES[t]}: every package needs hours and a price.`);
+        if (!whole(p.hours) || h < 1 || !whole(p.price)) return setMsg(`${TYPES[t]}: packages need whole hours and pesos.`);
         if (packages[h] !== undefined) return setMsg(`${TYPES[t]}: duplicate package (${h} hr).`);
-        packages[h] = price;
+        packages[h] = Number(p.price);
       }
       if (!Object.keys(packages).length) return setMsg(`${TYPES[t]}: add at least one package.`);
-      next[t] = { packages, proRataPerHour: proRata, overtimePerHour: overtime };
+      next[t] = { packages, proRataPerHour: Number(d.proRata), overtimePerHour: Number(d.overtime) };
     }
-    saveRates(next);
-    setDraft(toDraft());
-    setMsg('Rates saved.');
+    try {
+      await api.put('/rates', { rates: next });
+      saveRates(next);
+      setDraft(toDraft());
+      setMsg('Rates saved.');
+    } catch (e) {
+      setMsg(errMsg(e));
+    }
   };
 
   return (
     <section style={{ marginTop: 32 }}>
       <h2>Rates and packages</h2>
-      <p className="meta">Changes apply to running sessions too, since bills are calculated live.</p>
+      <p className="meta">Changes apply to running sessions too, since bills are calculated when a session ends.</p>
       {Object.keys(TYPES).map((t) => (
         <div key={t} style={{ marginBottom: 20 }}>
           <h3>{TYPES[t]}</h3>
@@ -73,7 +75,7 @@ function RatesEditor() {
           <p><strong>Packages</strong></p>
           {draft[t].packages.map((p, i) => (
             <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-              <input type="number" min="0" step="any" placeholder="Hours" value={p.hours} onChange={(e) => setPkg(t, i, 'hours', e.target.value)} />
+              <input type="number" min="1" placeholder="Hours" value={p.hours} onChange={(e) => setPkg(t, i, 'hours', e.target.value)} />
               <input type="number" min="0" placeholder="Price (₱)" value={p.price} onChange={(e) => setPkg(t, i, 'price', e.target.value)} />
               <button type="button" className="ghost" onClick={() => delPkg(t, i)}>Remove</button>
             </div>
@@ -92,35 +94,37 @@ export default function SeatManager({ seats, setSeats, now }) {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
 
-  const nameTaken = (name, exceptId) =>
-    seats.some((s) => s.id !== exceptId && s.name.trim().toLowerCase() === name.trim().toLowerCase());
+  // Send to the server, then reload the seats
+  const run = async (fn) => {
+    try {
+      setError('');
+      await fn();
+      const { data } = await api.get('/seats');
+      setSeats(data.map(mapSeat));
+      return true;
+    } catch (e) {
+      setError(errMsg(e));
+      return false;
+    }
+  };
 
-  const add = (e) => {
+  const add = async (e) => {
     e.preventDefault();
     const name = form.name.trim();
     if (!name) return setError('Name is required.');
-    if (nameTaken(name)) return setError('That name is already used.');
-    setSeats((prev) => [...prev, { id: newId(), name, type: form.type, status: 'available', session: null }]);
-    setForm({ ...form, name: '' });
-    setError('');
+    if (await run(() => api.post('/seats', { name, type: form.type }))) setForm({ ...form, name: '' });
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     const name = editing.name.trim();
     if (!name) return setError('Name is required.');
-    if (nameTaken(name, editing.id)) return setError('That name is already used.');
-    setSeats((prev) =>
-      prev.map((s) => (s.id === editing.id ? { ...s, name, type: s.session ? s.type : editing.type } : s))
-    );
-    setEditing(null);
-    setError('');
+    if (await run(() => api.put(`/seats/${editing.id}`, { name, type: editing.type }))) setEditing(null);
   };
 
   const remove = (s) => {
     if (s.session) return setError(`${s.name} has an active session. End and pay it first.`);
     if (!window.confirm(`Remove ${s.name}? Past sales are kept.`)) return;
-    setSeats((prev) => prev.filter((x) => x.id !== s.id));
-    setError('');
+    run(() => api.delete(`/seats/${s.apiId}`));
   };
 
   const typeOptions = Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>);
