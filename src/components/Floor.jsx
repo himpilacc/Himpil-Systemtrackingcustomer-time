@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { api, mapSeat, errMsg } from '../api';
 import { formatPeso } from '../utils/billing';
 import { LABEL, dayKey, info } from '../utils/common';
 import SeatCard from './SeatCard';
@@ -9,6 +10,8 @@ import Panel from './Panel';
 export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   const [filter, setFilter] = useState('all');
   const [panel, setPanel] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const state = (s) => info(s, now).state;
   const count = (f) => seats.filter((s) => f === 'all' || state(s) === f).length;
@@ -19,14 +22,87 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   const patch = (id, change) => setSeats((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)));
   const seat = panel && seats.find((s) => s.id === panel.id);
 
-  const pick = (s) =>
+  const pick = (s) => {
+    setError('');
     setPanel({ id: s.id, step: s.session ? 'live' : s.status === 'reserved' ? 'reserved' : 'start' });
+  };
   const goStep = (step) => setPanel((p) => ({ ...p, step }));
 
-  const start = (id, customer, packageHours) => {
-    patch(id, { status: 'occupied', reservation: null, session: { customer, packageHours, startedAt: Date.now() } });
-    setPanel(null);
+  // Reload seats from the server; keep browser-only reservations on free seats
+  const reload = async () => {
+    const { data } = await api.get('/seats');
+    const list = Array.isArray(data) ? data : data.data;
+    setSeats((old) =>
+      list.map(mapSeat).map((n) => {
+        const o = old.find((x) => x.id === n.id);
+        return o?.reservation && !n.session ? { ...n, status: 'reserved', reservation: o.reservation } : n;
+      })
+    );
   };
+
+  // Run one server action at a time, show its error, refresh seats on a conflict
+  const run = async (fn) => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError(errMsg(e));
+      if (e.response?.status === 409) await reload().catch(() => {});
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const start = (id, customer, packageHours) =>
+    run(async () => {
+      const s = seats.find((x) => x.id === id);
+      await api.post('/stays', { seat_id: s.apiId, customer_name: customer, package_hours: packageHours });
+      await reload();
+      setPanel(null);
+    });
+
+  const end = (id) =>
+    run(async () => {
+      const s = seats.find((x) => x.id === id).session;
+      const { data: stay } = await api.post(`/stays/${s.stayId}/end`);
+      await reload();
+      const frozen = Math.floor((Date.parse(stay.ended_at) - Date.parse(stay.started_at)) / 1000);
+      setPanel({ id, step: 'pay', frozen });
+    });
+
+  const confirm = (s, bill, method, extra) =>
+    run(async () => {
+      const body = { method };
+      if (method === 'cash') body.cash_received = extra.cash; // the API expects pesos
+      else body.gcash_ref = extra.ref;
+      const { data } = await api.post(`/stays/${s.session.stayId}/pay`, body);
+      const p = data.payment;
+      const st = data.stay;
+      const sale = {
+        id: p.receipt_no,
+        seat: s.name,
+        customer: s.session.customer,
+        packageHours: s.session.packageHours,
+        timeIn: Date.parse(st.started_at),
+        timeOut: Date.parse(st.ended_at),
+        elapsed: extra.frozen,
+        packageCentavos: st.package_centavos,
+        overtimeCentavos: st.overtime_centavos,
+        total: p.amount_centavos,
+        method,
+        ref: p.gcash_ref,
+        cash: extra.cash,
+        change: extra.change,
+        staff: user.name,
+      };
+      setSales((a) => [...a, sale]);
+      await reload();
+      setPanel({ id: s.id, step: 'done', sale });
+    });
+
+  // Reservations are still browser-only (no API endpoint yet)
   const reserve = (id, reservation) => {
     patch(id, { status: 'reserved', reservation });
     setPanel(null);
@@ -34,32 +110,6 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   const cancelReservation = (id) => {
     patch(id, { status: 'available', reservation: null });
     setPanel(null);
-  };
-  const end = (id) => {
-    const s = seats.find((x) => x.id === id).session;
-    setPanel({ id, step: 'pay', frozen: Math.floor((Date.now() - s.startedAt) / 1000) });
-  };
-  const confirm = (s, bill, method, extra) => {
-    const sale = {
-      id: `R${Date.now().toString(36).toUpperCase()}`,
-      seat: s.name,
-      customer: s.session.customer,
-      packageHours: s.session.packageHours,
-      timeIn: s.session.startedAt,
-      timeOut: s.session.startedAt + extra.frozen * 1000,
-      elapsed: extra.frozen,
-      packageCentavos: bill.packageCentavos,
-      overtimeCentavos: bill.overtimeCentavos,
-      total: bill.totalCentavos,
-      method,
-      ref: extra.ref,
-      cash: extra.cash,
-      change: extra.change,
-      staff: user.name,
-    };
-    setSales((a) => [...a, sale]);
-    patch(s.id, { status: 'available', session: null });
-    setPanel({ id: s.id, step: 'done', sale });
   };
 
   const groups = [['Seats', 'seat'], ['Rooms', 'room']];
@@ -80,6 +130,8 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
           </button>
         ))}
       </nav>
+
+      {error && <p className="empty" role="alert">{error}</p>}
 
       <main>
         {groups.map(([title, kind]) => {
