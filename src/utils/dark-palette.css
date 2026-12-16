@@ -1,6 +1,6 @@
 ﻿html[data-theme="dark"], html[data-theme="dark"] body { background: #262b36 !important; color: #e3e7ef !important; }
 html[data-theme="dark"] .card, html[data-theme="dark"] .panel, html[data-theme="dark"] .toolbar,
-html[data-theme="dark"] .table-wrap, html[data-theme="dark"] .modal, html[data-theme="dark"] .seat {
+html[data-theme="dark"] .table-wrap, html[data-theme="dark"] .modal {
   background: #303746 !important; color: #e3e7ef !important; border-color: #434c5f !important;
 }
 html[data-theme="dark"] th { background: #2b3240 !important; color: #aab4c8 !important; }
@@ -8,8 +8,15 @@ html[data-theme="dark"] td, html[data-theme="dark"] table { border-color: #3a425
 html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
   background: #262b36 !important; color: #e3e7ef !important; border-color: #4a5366 !important;
 }
+html[data-theme="dark"] .seat { background: linear-gradient(135deg, #303746, rgba(var(--tint), .35)) !important; }
 html[data-theme="dark"] .seat .meta, html[data-theme="dark"] .seat .idle { color: #aab4c8 !important; }
 html[data-theme="dark"] .seat .seat-name, html[data-theme="dark"] .seat .timer { color: #e3e7ef !important; }
 html[data-theme="dark"] .seat:not(.overtime) .timer { color: #8fd9ad !important; }
 html[data-theme="dark"] .seat.overtime .timer { color: #ff9a8f !important; }
 html[data-theme="dark"] .theme-toggle { background: #3a4558 !important; color: #e3e7ef !important; border-color: #56627a !important; }
+@media print {
+  html[data-theme="dark"], html[data-theme="dark"] body, html[data-theme="dark"] * {
+    background: #fff !important; color: #000 !important; box-shadow: none !important;
+  }
+  .theme-toggle { display: none !important; }
+}
