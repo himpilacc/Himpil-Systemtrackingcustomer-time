@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { login } from '../utils/auth';
+import PasswordInput from './PasswordInput';
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState('');
@@ -25,7 +26,7 @@ export default function Login({ onLogin }) {
             onChange={(e) => { setEmail(e.target.value); setErr(''); }} />
         </label>
         <label>Password
-          <input type="password" value={password}
+          <PasswordInput value={password} autoComplete="current-password"
             onChange={(e) => { setPassword(e.target.value); setErr(''); }} />
         </label>
         {err && <p className="error">{err}</p>}
