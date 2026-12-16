@@ -13,3 +13,5 @@ import { initTheme } from './utils/theme';
 initTheme();
 
 import './utils/seat-dark.css';
+
+import './utils/dark-palette.css';
