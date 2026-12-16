@@ -70,21 +70,30 @@ export default function Reports({ sales }) {
 
   return (
     <section className="rp">
-      <div className="toolbar no-print">
-        <select value={period} disabled={busy} onChange={(e) => { setPeriod(e.target.value); setNote(null); }} aria-label="Report period">
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly (Mon–Sun)</option>
-          <option value="monthly">Monthly</option>
-        </select>
-        {period === 'monthly' ? (
-          <input type="month" value={month} disabled={busy} onChange={(e) => { setMonth(e.target.value); setNote(null); }} />
-        ) : (
-          <input type="date" value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setNote(null); }} />
-        )}
-        <button className="primary" disabled={busy} aria-busy={busy} onClick={download}>
-          {busy ? (<><span className="rp-spin" aria-hidden="true" />Preparing…</>) : 'Download spreadsheet'}
-        </button>
-        <button className="ghost" disabled={busy} onClick={() => window.print()}>Print report</button>
+      <div className="rp-bar no-print">
+        <label className="rp-field">
+          <span className="rp-label">Report</span>
+          <select className="rp-input rp-select" value={period} disabled={busy}
+            onChange={(e) => { setPeriod(e.target.value); setNote(null); }}>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly (Mon–Sun)</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+        <label className="rp-field">
+          <span className="rp-label">{period === 'monthly' ? 'Month' : period === 'weekly' ? 'Any day in the week' : 'Date'}</span>
+          {period === 'monthly' ? (
+            <input className="rp-input" type="month" value={month} disabled={busy} onChange={(e) => { setMonth(e.target.value); setNote(null); }} />
+          ) : (
+            <input className="rp-input" type="date" value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setNote(null); }} />
+          )}
+        </label>
+        <div className="rp-actions">
+          <button className="primary" disabled={busy} aria-busy={busy} onClick={download}>
+            {busy ? (<><span className="rp-spin" aria-hidden="true" />Preparing…</>) : 'Download spreadsheet'}
+          </button>
+          <button className="ghost" disabled={busy} onClick={() => window.print()}>Print report</button>
+        </div>
       </div>
 
       {note && <p className={note.ok ? 'rp-ok no-print' : 'rp-err no-print'} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
@@ -94,14 +103,14 @@ export default function Reports({ sales }) {
         </p>
       )}
 
-      <h3>{heading}</h3>
-      <div className="cards">
-        <div className="card"><span>Total sales</span><b>{formatPeso(total)}</b></div>
-        <div className="card"><span>Cash (expected in drawer)</span><b>{formatPeso(sum((s) => s.method === 'cash'))}</b></div>
-        <div className="card"><span>GCash</span><b>{formatPeso(sum((s) => s.method === 'gcash'))}</b></div>
-        <div className="card"><span>Sessions</span><b>{valid.length}</b></div>
-        <div className="card"><span>Overtime collected</span><b>{formatPeso(overtime)}</b></div>
-        <div className="card"><span>Average per session</span><b>{formatPeso(valid.length ? Math.round(total / valid.length) : 0)}</b></div>
+      <h3 className="rp-title">{heading}</h3>
+      <div className="rp-cards">
+        <div className="rp-card rp-main"><span>Total sales</span><b>{formatPeso(total)}</b></div>
+        <div className="rp-card"><span>Cash (expected in drawer)</span><b>{formatPeso(sum((s) => s.method === 'cash'))}</b></div>
+        <div className="rp-card"><span>GCash</span><b>{formatPeso(sum((s) => s.method === 'gcash'))}</b></div>
+        <div className="rp-card"><span>Sessions</span><b>{valid.length}</b></div>
+        <div className="rp-card"><span>Overtime collected</span><b>{formatPeso(overtime)}</b></div>
+        <div className="rp-card"><span>Average per session</span><b>{formatPeso(valid.length ? Math.round(total / valid.length) : 0)}</b></div>
       </div>
       <SalesTable rows={rows.slice().reverse()} />
     </section>

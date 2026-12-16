@@ -1,6 +1,41 @@
-.rp .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+/* Toolbar: one tidy row of labelled controls, wraps nicely on phones */
+.rp-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px;margin:0 0 14px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 18px rgba(31,41,55,.06)}
+.rp-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rp-label{font-size:.78rem;font-weight:600;color:#6b7280;letter-spacing:.02em}
+.rp-seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(31,41,55,.07)}
+.rp-seg button{border:0;background:transparent;padding:8px 16px;border-radius:999px;font:inherit;font-size:.92rem;color:#374151;cursor:pointer;box-shadow:none}
+.rp-seg button.on{background:#1f2937;color:#fff}
+.rp-select{appearance:none;-webkit-appearance:none;-moz-appearance:none;min-width:170px;padding-right:38px;cursor:pointer;font-weight:500;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23374151' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+.rp-select:hover:not(:disabled){border-color:rgba(31,41,55,.3)}
+.rp-input:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.rp-input{height:42px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1px solid rgba(31,41,55,.15);background:rgba(255,255,255,.8);font:inherit;font-size:.95rem;color:#111827}
+.rp-actions{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
+.rp-actions button{height:42px;padding:0 18px;border-radius:12px;white-space:nowrap}
+
 .rp-spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:rpspin .7s linear infinite}
 @keyframes rpspin{to{transform:rotate(360deg)}}
-.rp-ok{margin:8px 0;padding:8px 10px;border-radius:8px;background:#e8f7ee;color:#116a3a;font-size:.9rem}
-.rp-err{margin:8px 0;padding:8px 10px;border-radius:8px;background:#fdecec;color:#b42318;font-size:.9rem}
-.rp button:disabled{opacity:.6;cursor:not-allowed}
+.rp-ok{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#e8f7ee;color:#116a3a;font-size:.9rem}
+.rp-err{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#fdecec;color:#b42318;font-size:.9rem}
+.rp button:disabled,.rp-input:disabled{opacity:.6;cursor:not-allowed}
+
+/* Heading + cards: three even columns, two rows */
+.rp-title{margin:6px 0 12px;font-size:1.05rem}
+.rp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.rp-card{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 18px rgba(31,41,55,.06)}
+.rp-card span{font-size:.82rem;color:#6b7280}
+.rp-card b{font-size:1.45rem;font-weight:700;color:#111827}
+.rp-main{background:#1f2937;border-color:#1f2937}
+.rp-main span{color:#cbd5e1}
+.rp-main b{color:#fff}
+
+@media (max-width:860px){
+  .rp-actions{margin-left:0;width:100%}
+  .rp-actions button{flex:1}
+  .rp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){
+  .rp-field{width:100%}
+  .rp-input{width:100%}
+  .rp-cards{grid-template-columns:1fr}
+}
+@media print{.rp-main{background:#fff;border-color:#ccc}.rp-main span{color:#555}.rp-main b{color:#000}}
