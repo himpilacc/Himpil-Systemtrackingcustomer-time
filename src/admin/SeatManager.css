@@ -1,0 +1,7 @@
+.acc .seat-row { padding: 10px 16px; margin-bottom: 8px; }
+.acc .acc-tag.warn { background: #fff0cc; color: #7a5200; }
+.acc .acc-tag.busy { background: #dde8ff; color: #1d449f; }
+.acc .rates { margin-top: 32px; }
+.acc .rates h3 { margin-top: 0; }
+.acc .pkg-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.acc .pkg-row label { flex: 1 1 120px; }
