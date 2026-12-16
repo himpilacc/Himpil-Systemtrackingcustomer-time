@@ -1,0 +1,17 @@
+.acc { max-width: 900px; }
+.acc .acc-card { background: rgba(255,255,255,.75); border: 1px solid #dde3ec; border-radius: 14px; padding: 16px; margin: 0 0 12px; }
+.acc .acc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
+.acc label { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 14px; color: #47546a; text-align: left; }
+.acc input, .acc select { box-sizing: border-box; width: 100%; height: 42px; margin: 0; padding: 0 12px; font: inherit; color: #17202e; background: #fff; border: 1px solid #c5cedb; border-radius: 10px; }
+.acc .acc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.acc .acc-who { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; text-align: left; color: #17202e; overflow-wrap: anywhere; }
+.acc .acc-who span { color: #5a677c; font-size: 14px; }
+.acc .acc-tag { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: #e8ecf3; color: #2c3850; }
+.acc .acc-tag.good { background: #dcf3e6; color: #146c43; }
+.acc .acc-tag.bad { background: #fde3e3; color: #a12622; }
+.acc .acc-actions { display: flex; gap: 8px; }
+.acc .acc-btn { height: 42px; margin: 0; padding: 0 18px; font: inherit; cursor: pointer; background: #fff; color: #17202e; border: 1px solid #c5cedb; border-radius: 10px; }
+.acc .acc-btn.solid { background: #2456d6; border-color: #2456d6; color: #fff; font-weight: 600; }
+.acc .acc-alert { padding: 10px 14px; border-radius: 10px; }
+.acc .acc-alert.good { background: #dcf3e6; color: #146c43; }
+.acc .acc-alert.bad { background: #fde3e3; color: #a12622; }
