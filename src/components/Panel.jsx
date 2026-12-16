@@ -6,9 +6,20 @@ import { arriveText, isLate, lateMinutes, toLocalInput } from '../utils/reservat
 import './PayQr.css';
 import './PanelUi.css';
 
+// Button with a spinner and a lock while its own action runs.
+// Defined outside Panel so it is not rebuilt on every clock tick (that swallowed clicks).
+function Btn({ name, label, busyLabel, onClick, className = 'primary', busy, acting, setActing }) {
+  return (
+    <button className={className} disabled={busy} aria-busy={busy && acting === name}
+      onClick={() => { setActing(name); onClick(); }}>
+      {busy && acting === name ? (<><span className="spin" aria-hidden="true" />{busyLabel}</>) : label}
+    </button>
+  );
+}
+
 export default function Panel({
   seat, step, frozen, sale, now, qr, busy, error,
-  onClose, onStart, onEnd, onConfirm, onReserve, onCancelReserve, onStep,
+  onClose, onStart, onConfirm, onReserve, onCancelReserve, onStep,
 }) {
   const rates = RATES[seat.type];
   const pkgs = packageList(rates);
@@ -25,13 +36,6 @@ export default function Panel({
   const [formError, setFormError] = useState('');
   const [acting, setActing] = useState('');
 
-  // Button with a spinner and a lock while its own action runs
-  const Btn = ({ name, label, busyLabel, onClick, className = 'primary' }) => (
-    <button className={className} disabled={busy} aria-busy={busy && acting === name}
-      onClick={() => { setActing(name); onClick(); }}>
-      {busy && acting === name ? (<><span className="spin" aria-hidden="true" />{busyLabel}</>) : label}
-    </button>
-  );
   const msg = formError || error;
   const errBox = msg ? <p className="form-error" role="alert">{msg}</p> : null;
   const clear = () => setFormError('');
@@ -68,7 +72,7 @@ export default function Panel({
           </select>
         </label>
         <p className="meta">Time-in is recorded automatically when you start.</p>
-        <Btn name="start" label="Start session" busyLabel="Starting…" onClick={submitStart} />
+        <Btn busy={busy} acting={acting} setActing={setActing} name="start" label="Start session" busyLabel="Starting…" onClick={submitStart} />
         {seat.status !== 'reserved' && (
           <button className="ghost" disabled={busy} onClick={() => onStep('reserve')}>Reserve instead</button>
         )}
@@ -105,7 +109,7 @@ export default function Panel({
         <label>Arriving at
           <input type="datetime-local" value={rWhen} disabled={busy} onChange={(e) => { setRWhen(e.target.value); clear(); }} />
         </label>
-        <Btn name="reserve" label={`Reserve ${seat.name}`} busyLabel="Reserving…" onClick={submitReserve} />
+        <Btn busy={busy} acting={acting} setActing={setActing} name="reserve" label={`Reserve ${seat.name}`} busyLabel="Reserving…" onClick={submitReserve} />
         <button className="ghost" disabled={busy} onClick={() => onStep('start')}>Back</button>
       </>
     );
@@ -127,7 +131,7 @@ export default function Panel({
           </p>
         )}
         <button className="primary" disabled={busy} onClick={() => onStep('start')}>Start session</button>
-        <Btn name="cancel" className="ghost" label="Cancel reservation" busyLabel="Cancelling…"
+        <Btn busy={busy} acting={acting} setActing={setActing} name="cancel" className="ghost" label="Cancel reservation" busyLabel="Cancelling…"
           onClick={() => {
             if (window.confirm(`Cancel the reservation for ${seat.name}?`)) onCancelReserve(seat.id);
             else setActing('');
@@ -150,18 +154,19 @@ export default function Panel({
           <dt>Package</dt><dd>{seat.session.packageHours} hour(s)</dd>
           <dt>Bill so far</dt><dd>{formatPeso(i.bill.totalCentavos)}</dd>
         </dl>
-        <Btn name="end" label="End session (time out)" busyLabel="Ending…"
-          onClick={() => {
-            if (window.confirm(`End the session for ${seat.session.customer}? The bill stops here.`)) onEnd(seat.id);
-            else setActing('');
-          }} />
+        <p className="meta">The timer keeps running until the payment is recorded.</p>
+        <button className="primary" disabled={busy} onClick={() => onStep('pay')}>Pay now (time out)</button>
       </>
     );
   } else if (step === 'pay') {
-    const calc = calculateBill({ elapsedSeconds: frozen, packageHours: seat.session.packageHours, rates });
-    // The server's saved total is the real amount to pay
+    // Running session: bill and time follow the clock. Ended session: the saved bill.
+    const live = seat.session.state !== 'ended';
+    const used = live
+      ? info(seat, now).elapsed
+      : frozen ?? Math.max(0, Math.floor((seat.session.endedAt - seat.session.startedAt) / 1000));
+    const calc = calculateBill({ elapsedSeconds: used, packageHours: seat.session.packageHours, rates });
     const serverTotal = Number(seat.session.totalCentavos);
-    const bill = Number.isFinite(serverTotal) && serverTotal > 0 ? { ...calc, totalCentavos: serverTotal } : calc;
+    const bill = !live && Number.isFinite(serverTotal) && serverTotal > 0 ? { ...calc, totalCentavos: serverTotal } : calc;
     const cashC = cash === '' ? null : Math.round(Number(cash) * 100);
     const cashOk = cashC !== null && Number.isFinite(cashC) && cashC >= bill.totalCentavos;
     const change = cashOk ? cashC - bill.totalCentavos : null;
@@ -181,7 +186,6 @@ export default function Panel({
       }
       clear();
       onConfirm(seat, bill, method, {
-        frozen,
         ref: ref.trim(),
         cash: method === 'cash' ? cashC : null,
         change: method === 'cash' ? change : 0,
@@ -193,10 +197,11 @@ export default function Panel({
     body = (
       <>
         {errBox}
+        {live && <p className="meta">Still running. The bill below updates until you record the payment.</p>}
         <dl>
           <dt>Time in</dt><dd>{fmtTime(seat.session.startedAt)}</dd>
-          <dt>Time out</dt><dd>{fmtTime(seat.session.startedAt + frozen * 1000)}</dd>
-          <dt>Time used</dt><dd>{clock(frozen)}</dd>
+          <dt>Time out</dt><dd>{live ? 'When paid' : fmtTime(seat.session.startedAt + used * 1000)}</dd>
+          <dt>Time used</dt><dd>{clock(used)}</dd>
           <dt>Package</dt><dd>{formatPeso(bill.packageCentavos)}</dd>
           <dt>Overtime</dt><dd>{formatPeso(bill.overtimeCentavos)}</dd>
           <dt className="total">Total</dt><dd className="total">{formatPeso(bill.totalCentavos)}</dd>
@@ -238,7 +243,7 @@ export default function Panel({
             </label>
           </>
         )}
-        <Btn name="pay" label="Record payment" busyLabel="Recording…" onClick={submitPay} />
+        <Btn busy={busy} acting={acting} setActing={setActing} name="pay" label="Record payment" busyLabel="Recording…" onClick={submitPay} />
         {big && qr && (
           <div className="payqr-overlay" onClick={() => setBig(false)} role="dialog" aria-label="GCash QR">
             <b>{formatPeso(bill.totalCentavos)}</b>
