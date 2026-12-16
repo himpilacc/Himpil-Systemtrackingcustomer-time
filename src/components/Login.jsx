@@ -30,7 +30,7 @@ export default function Login({ onLogin }) {
             onChange={(e) => { setPassword(e.target.value); setErr(''); }} />
         </label>
         {err && <p className="error">{err}</p>}
-        <button className="primary" type="submit" disabled={busy}>Log in</button>
+        <button className="primary" type="submit" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
       </form>
     </div>
   );

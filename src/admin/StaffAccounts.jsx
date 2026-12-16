@@ -11,12 +11,26 @@ export default function StaffAccounts({ user }) {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(''); // '', 'add', 'save' or a user id
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    listUsers().then(setUsers).catch((e) => setError(e.message));
+    listUsers().then(setUsers).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, []);
 
-  const run = async (fn, done) => {
+  // Returns what is wrong with the typed values, or '' if they are fine
+  const check = ({ name, email, password }, needPassword) => {
+    if (!name.trim()) return 'Please enter the full name.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Please enter a valid email, like name@gmail.com.';
+    if ((needPassword || password) && password.length < 8) return 'The password needs at least 8 characters.';
+    return '';
+  };
+
+  const fail = (text) => { setMsg(''); setError(text); };
+
+  const run = async (key, fn, done) => {
+    if (busy) return false;
+    setBusy(key);
     try {
       setError('');
       setMsg('');
@@ -27,12 +41,16 @@ export default function StaffAccounts({ user }) {
     } catch (e) {
       setError(e.message);
       return false;
+    } finally {
+      setBusy('');
     }
   };
 
   const add = async (e) => {
     e.preventDefault();
-    if (await run(() => addUser(form), 'Account added.')) setForm(EMPTY);
+    const problem = check(form, true);
+    if (problem) return fail(problem);
+    if (await run('add', () => addUser(form), `Account added for ${form.name.trim()}.`)) setForm(EMPTY);
   };
 
   const startEdit = (u) => {
@@ -43,11 +61,21 @@ export default function StaffAccounts({ user }) {
 
   const saveEdit = async (e) => {
     e.preventDefault();
+    const problem = check(editing, false);
+    if (problem) return fail(problem);
     const changes = { name: editing.name, email: editing.email, role: editing.role };
     if (editing.password) changes.password = editing.password;
     if (editing.current) changes.current_password = editing.current;
-    if (await run(() => updateUser(editing.id, changes), 'Changes saved.')) setEditing(null);
+    if (await run('save', () => updateUser(editing.id, changes), 'Changes saved.')) setEditing(null);
   };
+
+  const toggle = (u) => {
+    if (!u.disabled && !window.confirm(`Disable ${u.name}? They will be signed out.`)) return;
+    run(u.id, () => updateUser(u.id, { disabled: !u.disabled }), `${u.name} is now ${u.disabled ? 'enabled' : 'disabled'}.`);
+  };
+
+  // A spinner and text while the server is working
+  const working = (text) => <><span className="acc-spin" aria-hidden="true" />{text}</>;
 
   const set = (key) => (e) => setEditing({ ...editing, [key]: e.target.value });
 
@@ -56,8 +84,9 @@ export default function StaffAccounts({ user }) {
       <h2>Staff accounts</h2>
       {error && <p className="acc-alert bad" role="alert">{error}</p>}
       {msg && <p className="acc-alert good" role="status">{msg}</p>}
+      {busy !== '' && <p className="meta">Please wait. This can take a minute if the server was asleep.</p>}
 
-      <form className="acc-card acc-grid" onSubmit={add}>
+      <form className="acc-card acc-grid" onSubmit={add} noValidate>
         <label>Full name
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         </label>
@@ -73,8 +102,10 @@ export default function StaffAccounts({ user }) {
             <option value="admin">Admin</option>
           </select>
         </label>
-        <button className="acc-btn solid" type="submit">Add account</button>
+        <button className="acc-btn solid" type="submit" disabled={!!busy}>{busy === 'add' ? working('Adding…') : 'Add account'}</button>
       </form>
+
+      {loading && <p className="meta">{working('Loading accounts…')}</p>}
 
       {users.map((u) => {
         const isMe = u.id === user.id;
@@ -82,7 +113,7 @@ export default function StaffAccounts({ user }) {
         if (editing?.id === u.id) {
           const changesLogin = editing.password || editing.email !== editing.oldEmail;
           return (
-            <form key={u.id} className="acc-card acc-grid" onSubmit={saveEdit}>
+            <form key={u.id} className="acc-card acc-grid" onSubmit={saveEdit} noValidate>
               <label>Full name
                 <input value={editing.name} onChange={set('name')} required />
               </label>
@@ -104,8 +135,8 @@ export default function StaffAccounts({ user }) {
                 </label>
               )}
               <div className="acc-actions">
-                <button className="acc-btn solid" type="submit">Save</button>
-                <button className="acc-btn" type="button" onClick={() => { setEditing(null); setError(''); }}>Cancel</button>
+                <button className="acc-btn solid" type="submit" disabled={!!busy}>{busy === 'save' ? working('Saving…') : 'Save'}</button>
+                <button className="acc-btn" type="button" disabled={!!busy} onClick={() => { setEditing(null); setError(''); }}>Cancel</button>
               </div>
             </form>
           );
@@ -120,10 +151,10 @@ export default function StaffAccounts({ user }) {
             <span className="acc-tag">{u.role === 'admin' ? 'Admin' : 'Staff'}</span>
             <span className={`acc-tag ${u.disabled ? 'bad' : 'good'}`}>{u.disabled ? 'Disabled' : 'Active'}</span>
             <div className="acc-actions">
-              <button className="acc-btn" onClick={() => startEdit(u)}>Edit</button>
+              <button className="acc-btn" disabled={!!busy} onClick={() => startEdit(u)}>Edit</button>
               {!isMe && (
-                <button className="acc-btn" onClick={() => run(() => updateUser(u.id, { disabled: !u.disabled }), 'Changes saved.')}>
-                  {u.disabled ? 'Enable' : 'Disable'}
+                <button className="acc-btn" disabled={!!busy} onClick={() => toggle(u)}>
+                  {busy === u.id ? working('Saving…') : u.disabled ? 'Enable' : 'Disable'}
                 </button>
               )}
             </div>

@@ -15,3 +15,9 @@
 .acc .acc-alert { padding: 10px 14px; border-radius: 10px; }
 .acc .acc-alert.good { background: #dcf3e6; color: #146c43; }
 .acc .acc-alert.bad { background: #fde3e3; color: #a12622; }
+.acc .acc-btn { transition: transform .08s, filter .15s, background-color .15s; }
+.acc .acc-btn:hover:not(:disabled) { filter: brightness(.95); }
+.acc .acc-btn:active:not(:disabled) { transform: scale(.96); }
+.acc .acc-btn:disabled { opacity: .6; cursor: wait; }
+.acc .acc-spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: acc-spin .7s linear infinite; }
+@keyframes acc-spin { to { transform: rotate(360deg); } }
