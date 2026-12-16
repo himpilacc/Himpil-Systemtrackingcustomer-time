@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { listUsers, addUser, updateUser } from '../utils/auth';
+import PasswordInput from '../components/PasswordInput';
 import './StaffAccounts.css';
 
 const EMPTY = { name: '', email: '', password: '', role: 'staff' };
@@ -64,7 +65,7 @@ export default function StaffAccounts({ user }) {
           <input type="email" autoComplete="off" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
         </label>
         <label>Password (8+ characters)
-          <input type="password" autoComplete="new-password" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+          <PasswordInput autoComplete="new-password" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
         </label>
         <label>Role
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
@@ -89,7 +90,7 @@ export default function StaffAccounts({ user }) {
                 <input type="email" value={editing.email} onChange={set('email')} required />
               </label>
               <label>New password (leave blank to keep)
-                <input type="password" autoComplete="new-password" minLength={8} value={editing.password} onChange={set('password')} />
+                <PasswordInput autoComplete="new-password" minLength={8} value={editing.password} onChange={set('password')} />
               </label>
               <label>Role
                 <select value={editing.role} disabled={isMe} onChange={set('role')}>
@@ -99,7 +100,7 @@ export default function StaffAccounts({ user }) {
               </label>
               {isMe && changesLogin && (
                 <label>Your current password
-                  <input type="password" autoComplete="current-password" value={editing.current} onChange={set('current')} required />
+                  <PasswordInput autoComplete="current-password" value={editing.current} onChange={set('current')} required />
                 </label>
               )}
               <div className="acc-actions">
