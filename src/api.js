@@ -23,12 +23,13 @@ export const errMsg = (e) =>
 // Server seat -> the seat shape the existing screens use
 export const mapSeat = (s) => {
   const st = s.open_stay;
+  const rv = s.active_reservation;
   return {
     id: String(s.id),
     apiId: s.id,
     name: s.name,
     type: s.type,
-    status: st ? 'occupied' : 'available',
+    status: st ? 'occupied' : rv ? 'reserved' : 'available',
     session: st
       ? {
           stayId: st.id,
@@ -40,7 +41,15 @@ export const mapSeat = (s) => {
           totalCentavos: st.total_centavos,
         }
       : null,
-    reservation: null, // reservations are not on the server yet
+    reservation: rv
+      ? {
+          id: rv.id,
+          customer: rv.customer_name,
+          phone: rv.phone ?? '',
+          arriveAt: Date.parse(rv.arrive_at),
+          createdAt: Date.parse(rv.created_at),
+        }
+      : null,
   };
 };
 

@@ -19,7 +19,6 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   const today = sales.filter((x) => dayKey(x.timeOut) === dayKey(now));
   const sum = (m) => today.filter((x) => !m || x.method === m).reduce((a, x) => a + x.total, 0);
 
-  const patch = (id, change) => setSeats((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)));
   const seat = panel && seats.find((s) => s.id === panel.id);
 
   const pick = (s) => {
@@ -28,16 +27,11 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   };
   const goStep = (step) => setPanel((p) => ({ ...p, step }));
 
-  // Reload seats from the server; keep browser-only reservations on free seats
+  // Reload seats (with sessions and reservations) from the server
   const reload = async () => {
     const { data } = await api.get('/seats');
     const list = Array.isArray(data) ? data : data.data;
-    setSeats((old) =>
-      list.map(mapSeat).map((n) => {
-        const o = old.find((x) => x.id === n.id);
-        return o?.reservation && !n.session ? { ...n, status: 'reserved', reservation: o.reservation } : n;
-      })
-    );
+    setSeats(list.map(mapSeat));
   };
 
   // Run one server action at a time, show its error, refresh seats on a conflict
@@ -75,7 +69,7 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
   const confirm = (s, bill, method, extra) =>
     run(async () => {
       const body = { method };
-      if (method === 'cash') body.cash_received = extra.cash; // the API expects pesos
+      if (method === 'cash') body.cash_received = extra.cash / 100; // the API expects pesos
       else body.gcash_ref = extra.ref;
       const { data } = await api.post(`/stays/${s.session.stayId}/pay`, body);
       const p = data.payment;
@@ -102,15 +96,25 @@ export default function Floor({ seats, setSeats, sales, setSales, user, now }) {
       setPanel({ id: s.id, step: 'done', sale });
     });
 
-  // Reservations are still browser-only (no API endpoint yet)
-  const reserve = (id, reservation) => {
-    patch(id, { status: 'reserved', reservation });
-    setPanel(null);
-  };
-  const cancelReservation = (id) => {
-    patch(id, { status: 'available', reservation: null });
-    setPanel(null);
-  };
+  const reserve = (id, r) =>
+    run(async () => {
+      const s = seats.find((x) => x.id === id);
+      await api.post(`/seats/${s.apiId}/reserve`, {
+        customer_name: r.customer,
+        phone: r.phone || null,
+        arrive_at: new Date(r.arriveAt).toISOString(),
+      });
+      await reload();
+      setPanel(null);
+    });
+
+  const cancelReservation = (id) =>
+    run(async () => {
+      const s = seats.find((x) => x.id === id);
+      await api.post(`/reservations/${s.reservation.id}/cancel`);
+      await reload();
+      setPanel(null);
+    });
 
   const groups = [['Seats', 'seat'], ['Rooms', 'room']];
 
