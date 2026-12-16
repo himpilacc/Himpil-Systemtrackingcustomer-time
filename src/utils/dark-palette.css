@@ -1,16 +1,15 @@
-﻿html[data-theme="dark"] body,
-html[data-theme="dark"] { background: #0a1628 !important; color: #f1f5ff !important; }
+﻿html[data-theme="dark"], html[data-theme="dark"] body { background: #262b36 !important; color: #e3e7ef !important; }
 html[data-theme="dark"] .card, html[data-theme="dark"] .panel, html[data-theme="dark"] .toolbar,
 html[data-theme="dark"] .table-wrap, html[data-theme="dark"] .modal, html[data-theme="dark"] .seat {
-  background: #13233d !important; color: #f1f5ff !important; border-color: #2c4670 !important;
+  background: #303746 !important; color: #e3e7ef !important; border-color: #434c5f !important;
 }
-html[data-theme="dark"] th { background: #0f1d33 !important; color: #9fb6d9 !important; }
-html[data-theme="dark"] td, html[data-theme="dark"] table { border-color: #22395c !important; color: #f1f5ff !important; }
+html[data-theme="dark"] th { background: #2b3240 !important; color: #aab4c8 !important; }
+html[data-theme="dark"] td, html[data-theme="dark"] table { border-color: #3a4256 !important; color: #e3e7ef !important; }
 html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
-  background: #0f1d33 !important; color: #f1f5ff !important; border-color: #2c4670 !important;
+  background: #262b36 !important; color: #e3e7ef !important; border-color: #4a5366 !important;
 }
-html[data-theme="dark"] .seat .meta, html[data-theme="dark"] .seat .idle { color: #b8c8e6 !important; }
-html[data-theme="dark"] .seat .seat-name, html[data-theme="dark"] .seat .timer { color: #ffffff !important; }
-html[data-theme="dark"] .seat:not(.overtime) .timer { color: #5eead4 !important; }
-html[data-theme="dark"] .seat.overtime .timer { color: #ff6b6b !important; }
-html[data-theme="dark"] .theme-toggle { background: #1e3a64 !important; color: #f1f5ff !important; border-color: #3b5f94 !important; }
+html[data-theme="dark"] .seat .meta, html[data-theme="dark"] .seat .idle { color: #aab4c8 !important; }
+html[data-theme="dark"] .seat .seat-name, html[data-theme="dark"] .seat .timer { color: #e3e7ef !important; }
+html[data-theme="dark"] .seat:not(.overtime) .timer { color: #8fd9ad !important; }
+html[data-theme="dark"] .seat.overtime .timer { color: #ff9a8f !important; }
+html[data-theme="dark"] .theme-toggle { background: #3a4558 !important; color: #e3e7ef !important; border-color: #56627a !important; }
