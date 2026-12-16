@@ -5,6 +5,10 @@ import { LABEL, info } from '../utils/common';
 import SeatCard from './SeatCard';
 import Panel from './Panel';
 
+// Seconds between time-in and time-out of a session the server already ended
+const frozenOf = (session) =>
+  Math.max(0, Math.floor((session.endedAt - session.startedAt) / 1000));
+
 // The live floor: sales strip, seat grid, and the start / reserve / end / pay panel.
 // Used by both the admin and staff dashboards.
 export default function Floor({ seats, setSeats, setSales, user, now }) {
@@ -30,6 +34,13 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
 
   const seat = panel && seats.find((s) => s.id === panel.id);
 
+  // If the open panel shows a running session that the server has ended, go to payment
+  useEffect(() => {
+    if (panel?.step === 'live' && seat?.session?.state === 'ended' && seat.session.endedAt) {
+      setPanel({ id: seat.id, step: 'pay', frozen: frozenOf(seat.session) });
+    }
+  }, [panel, seat]);
+
   // The GCash QR in use, loaded fresh each time a payment screen opens
   // (undefined = loading, null = the owner has not added one yet)
   const [qr, setQr] = useState(undefined);
@@ -46,16 +57,21 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
   }, [payStep, payId]);
 
   const pick = (s) => {
+    if (busy) return;
     setError('');
+    const ended = s.session?.state === 'ended' && s.session.endedAt;
+    if (ended) return setPanel({ id: s.id, step: 'pay', frozen: frozenOf(s.session) });
     setPanel({ id: s.id, step: s.session ? 'live' : s.status === 'reserved' ? 'reserved' : 'start' });
   };
-  const goStep = (step) => setPanel((p) => ({ ...p, step }));
+  const goStep = (step) => { setError(''); setPanel((p) => ({ ...p, step })); };
+  const closePanel = () => { if (!busy) { setError(''); setPanel(null); } };
 
   // Reload seats (with sessions and reservations) from the server
   const reload = async () => {
     const { data } = await api.get('/seats');
-    const list = Array.isArray(data) ? data : data.data;
-    setSeats(list.map(mapSeat));
+    const list = (Array.isArray(data) ? data : data.data).map(mapSeat);
+    setSeats(list);
+    return list;
   };
 
   // Run one server action at a time, show its error, refresh seats on a conflict
@@ -76,6 +92,7 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
   const start = (id, customer, packageHours) =>
     run(async () => {
       const s = seats.find((x) => x.id === id);
+      if (!s) throw new Error('Seat not found');
       await api.post('/stays', { seat_id: s.apiId, customer_name: customer, package_hours: packageHours });
       await reload();
       setPanel(null);
@@ -84,10 +101,24 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
   const end = (id) =>
     run(async () => {
       const s = seats.find((x) => x.id === id).session;
-      const { data: stay } = await api.post(`/stays/${s.stayId}/end`);
-      await reload();
-      const frozen = Math.floor((Date.parse(stay.ended_at) - Date.parse(stay.started_at)) / 1000);
-      setPanel({ id, step: 'pay', frozen });
+      try {
+        const { data: stay } = await api.post(`/stays/${s.stayId}/end`);
+        await reload();
+        const frozen = Math.floor((Date.parse(stay.ended_at) - Date.parse(stay.started_at)) / 1000);
+        setPanel({ id, step: 'pay', frozen });
+      } catch (e) {
+        // The server already ended it (another device, or an earlier click): go to payment
+        if (e.response?.status === 409) {
+          const list = await reload();
+          const fresh = list.find((x) => x.id === id);
+          if (fresh?.session?.state === 'ended' && fresh.session.endedAt) {
+            setPanel({ id, step: 'pay', frozen: frozenOf(fresh.session) });
+            return;
+          }
+          if (!fresh?.session) { setPanel(null); throw new Error('This session was already paid.'); }
+        }
+        throw e;
+      }
     });
 
   const confirm = (s, bill, method, extra) =>
@@ -121,13 +152,14 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
         staff: user.name,
       };
       setSales((a) => [...a, sale]);
-      await reload();
       setPanel({ id: s.id, step: 'done', sale });
+      await reload();
     });
 
   const reserve = (id, r) =>
     run(async () => {
       const s = seats.find((x) => x.id === id);
+      if (!s) throw new Error('Seat not found');
       await api.post(`/seats/${s.apiId}/reserve`, {
         customer_name: r.customer,
         phone: r.phone || null,
@@ -164,7 +196,7 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
         ))}
       </nav>
 
-      {error && <p className="empty" role="alert">{error}</p>}
+      {error && !panel && <p className="empty" role="alert">{error}</p>}
 
       <main>
         {groups.map(([title, kind]) => {
@@ -184,8 +216,8 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
 
       {seat && (
         <Panel key={seat.id + panel.step} seat={seat} step={panel.step} frozen={panel.frozen} sale={panel.sale} now={now}
-          qr={qr}
-          onClose={() => setPanel(null)} onStart={start} onEnd={end} onConfirm={confirm}
+          qr={qr} busy={busy} error={error}
+          onClose={closePanel} onStart={start} onEnd={end} onConfirm={confirm}
           onReserve={reserve} onCancelReserve={cancelReservation} onStep={goStep} />
       )}
     </>

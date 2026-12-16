@@ -5,14 +5,21 @@ export default function SeatCard({ seat, now, onPick }) {
   const i = info(seat, now);
   const r = seat.reservation;
   const late = i.state === 'reserved' && isLate(r, now);
+  // Ended on the server but not paid yet: show a frozen time, not a running timer
+  const ended = seat.session?.state === 'ended' && seat.session.endedAt;
+  const frozen = ended ? Math.max(0, Math.floor((seat.session.endedAt - seat.session.startedAt) / 1000)) : 0;
   return (
-    <button className={`seat ${i.state}`} onClick={() => onPick(seat)} aria-label={`${seat.name}, ${LABEL[i.state]}`}>
+    <button
+      className={`seat ${ended ? 'occupied' : i.state}`}
+      onClick={() => onPick(seat)}
+      aria-label={`${seat.name}, ${ended ? 'Awaiting payment' : LABEL[i.state]}`}
+    >
       <span className="seat-name">{seat.name}</span>
       {seat.session ? (
         <>
-          <span className="timer">{clock(i.elapsed)}</span>
-          <span className="meta">{seat.session.customer} · {LABEL[i.state]}</span>
-          <span className="bar"><i style={{ width: `${i.pct}%` }} /></span>
+          <span className="timer">{ended ? clock(frozen) : clock(i.elapsed)}</span>
+          <span className="meta">{seat.session.customer} · {ended ? 'Awaiting payment' : LABEL[i.state]}</span>
+          {!ended && <span className="bar"><i style={{ width: `${i.pct}%` }} /></span>}
         </>
       ) : (
         <>

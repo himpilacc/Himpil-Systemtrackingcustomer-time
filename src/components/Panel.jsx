@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { calculateBill, computeChange, formatPeso, packageList } from '../utils/billing';
+import { calculateBill, formatPeso, packageList } from '../utils/billing';
 import { printReceipt, fmtTime } from '../utils/receipt';
 import { RATES, clock, info } from '../utils/common';
 import { arriveText, isLate, lateMinutes, toLocalInput } from '../utils/reservations';
 import './PayQr.css';
+import './PanelUi.css';
 
 export default function Panel({
-  seat, step, frozen, sale, now, qr,
+  seat, step, frozen, sale, now, qr, busy, error,
   onClose, onStart, onEnd, onConfirm, onReserve, onCancelReserve, onStep,
 }) {
   const rates = RATES[seat.type];
@@ -21,21 +22,44 @@ export default function Panel({
   const [rName, setRName] = useState('');
   const [rPhone, setRPhone] = useState('');
   const [rWhen, setRWhen] = useState(() => toLocalInput(Date.now() + 30 * 60000));
-  const [rError, setRError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [acting, setActing] = useState('');
+
+  // Button with a spinner and a lock while its own action runs
+  const Btn = ({ name, label, busyLabel, onClick, className = 'primary' }) => (
+    <button className={className} disabled={busy} aria-busy={busy && acting === name}
+      onClick={() => { setActing(name); onClick(); }}>
+      {busy && acting === name ? (<><span className="spin" aria-hidden="true" />{busyLabel}</>) : label}
+    </button>
+  );
+  const msg = formError || error;
+  const errBox = msg ? <p className="form-error" role="alert">{msg}</p> : null;
+  const clear = () => setFormError('');
 
   let body = null;
 
   if (step === 'start') {
+    const submitStart = () => {
+      const name = customer.trim();
+      if (!name) return setFormError('Customer name is required.');
+      if (name.length < 2) return setFormError('Customer name is too short.');
+      if (name.length > 100) return setFormError('Customer name is too long (100 characters max).');
+      if (!pkgs.some((p) => String(p.hours) === pkg)) return setFormError('Choose a package.');
+      clear();
+      onStart(seat.id, name, Number(pkg));
+    };
     body = (
       <>
         {seat.status === 'reserved' && r && (
           <p className="meta">Reserved by {r.customer} for {arriveText(r.arriveAt)}.</p>
         )}
+        {errBox}
         <label>Customer name
-          <input value={customer} onChange={(e) => setCustomer(e.target.value)} autoFocus />
+          <input className={formError && !customer.trim() ? 'bad' : ''} value={customer} maxLength={100} disabled={busy}
+            onChange={(e) => { setCustomer(e.target.value); clear(); }} autoFocus />
         </label>
         <label>Package
-          <select value={pkg} onChange={(e) => setPkg(e.target.value)}>
+          <select value={pkg} disabled={busy} onChange={(e) => { setPkg(e.target.value); clear(); }}>
             {pkgs.map((p) => (
               <option key={p.hours} value={String(p.hours)}>
                 {p.hours} hour{p.hours > 1 ? 's' : ''} – ₱{p.price}
@@ -44,14 +68,12 @@ export default function Panel({
           </select>
         </label>
         <p className="meta">Time-in is recorded automatically when you start.</p>
-        <button className="primary" disabled={!customer.trim()} onClick={() => onStart(seat.id, customer.trim(), Number(pkg))}>
-          Start session
-        </button>
+        <Btn name="start" label="Start session" busyLabel="Starting…" onClick={submitStart} />
         {seat.status !== 'reserved' && (
-          <button className="ghost" onClick={() => onStep('reserve')}>Reserve instead</button>
+          <button className="ghost" disabled={busy} onClick={() => onStep('reserve')}>Reserve instead</button>
         )}
         {seat.status === 'reserved' && (
-          <button className="ghost" onClick={() => onStep('reserved')}>Back</button>
+          <button className="ghost" disabled={busy} onClick={() => onStep('reserved')}>Back</button>
         )}
       </>
     );
@@ -60,25 +82,31 @@ export default function Panel({
   if (step === 'reserve') {
     const submitReserve = () => {
       const arriveAt = new Date(rWhen).getTime();
-      if (!rName.trim()) return setRError('Customer name is required.');
-      if (!Number.isFinite(arriveAt)) return setRError('Choose the arrival time.');
-      if (arriveAt < Date.now() - 5 * 60000) return setRError('That time has already passed.');
-      onReserve(seat.id, { customer: rName.trim(), phone: rPhone.trim(), arriveAt, createdAt: Date.now() });
+      const name = rName.trim();
+      const phone = rPhone.trim();
+      if (!name) return setFormError('Customer name is required.');
+      if (name.length < 2) return setFormError('Customer name is too short.');
+      if (phone && !/^[0-9+\-\s()]{7,20}$/.test(phone)) return setFormError('Enter a valid phone number, or leave it empty.');
+      if (!rWhen || !Number.isFinite(arriveAt)) return setFormError('Choose the arrival time.');
+      if (arriveAt < Date.now() - 5 * 60000) return setFormError('That time has already passed.');
+      if (arriveAt > Date.now() + 30 * 86400000) return setFormError('Arrival time is too far ahead (30 days max).');
+      clear();
+      onReserve(seat.id, { customer: name, phone, arriveAt, createdAt: Date.now() });
     };
     body = (
       <>
-        {rError && <p role="alert" style={{ color: 'crimson' }}>{rError}</p>}
+        {errBox}
         <label>Customer name
-          <input value={rName} onChange={(e) => { setRName(e.target.value); setRError(''); }} autoFocus />
+          <input value={rName} maxLength={100} disabled={busy} onChange={(e) => { setRName(e.target.value); clear(); }} autoFocus />
         </label>
         <label>Phone (optional)
-          <input type="tel" value={rPhone} onChange={(e) => setRPhone(e.target.value)} />
+          <input type="tel" value={rPhone} maxLength={20} disabled={busy} onChange={(e) => { setRPhone(e.target.value); clear(); }} />
         </label>
         <label>Arriving at
-          <input type="datetime-local" value={rWhen} onChange={(e) => { setRWhen(e.target.value); setRError(''); }} />
+          <input type="datetime-local" value={rWhen} disabled={busy} onChange={(e) => { setRWhen(e.target.value); clear(); }} />
         </label>
-        <button className="primary" onClick={submitReserve}>Reserve {seat.name}</button>
-        <button className="ghost" onClick={() => onStep('start')}>Back</button>
+        <Btn name="reserve" label={`Reserve ${seat.name}`} busyLabel="Reserving…" onClick={submitReserve} />
+        <button className="ghost" disabled={busy} onClick={() => onStep('start')}>Back</button>
       </>
     );
   }
@@ -87,6 +115,7 @@ export default function Panel({
     const late = r && isLate(r, now);
     body = (
       <>
+        {errBox}
         <dl>
           <dt>Customer</dt><dd>{r?.customer ?? '–'}</dd>
           {r?.phone && (<><dt>Phone</dt><dd>{r.phone}</dd></>)}
@@ -97,21 +126,23 @@ export default function Panel({
             Late by {lateMinutes(r, now)} min. You can cancel to release the seat.
           </p>
         )}
-        <button className="primary" onClick={() => onStep('start')}>Start session</button>
-        <button
-          className="ghost"
-          onClick={() => { if (window.confirm(`Cancel the reservation for ${seat.name}?`)) onCancelReserve(seat.id); }}
-        >
-          Cancel reservation
-        </button>
+        <button className="primary" disabled={busy} onClick={() => onStep('start')}>Start session</button>
+        <Btn name="cancel" className="ghost" label="Cancel reservation" busyLabel="Cancelling…"
+          onClick={() => {
+            if (window.confirm(`Cancel the reservation for ${seat.name}?`)) onCancelReserve(seat.id);
+            else setActing('');
+          }} />
       </>
     );
   }
 
-  if (step === 'live') {
+  if ((step === 'live' || step === 'pay') && !seat.session) {
+    body = <p className="meta">Updating…</p>;
+  } else if (step === 'live') {
     const i = info(seat, now);
     body = (
       <>
+        {errBox}
         <p className="big-timer">{clock(i.elapsed)}</p>
         <dl>
           <dt>Customer</dt><dd>{seat.session.customer}</dd>
@@ -119,20 +150,49 @@ export default function Panel({
           <dt>Package</dt><dd>{seat.session.packageHours} hour(s)</dd>
           <dt>Bill so far</dt><dd>{formatPeso(i.bill.totalCentavos)}</dd>
         </dl>
-        <button className="primary" onClick={() => onEnd(seat.id)}>End session (time out)</button>
+        <Btn name="end" label="End session (time out)" busyLabel="Ending…"
+          onClick={() => {
+            if (window.confirm(`End the session for ${seat.session.customer}? The bill stops here.`)) onEnd(seat.id);
+            else setActing('');
+          }} />
       </>
     );
-  }
+  } else if (step === 'pay') {
+    const calc = calculateBill({ elapsedSeconds: frozen, packageHours: seat.session.packageHours, rates });
+    // The server's saved total is the real amount to pay
+    const serverTotal = Number(seat.session.totalCentavos);
+    const bill = Number.isFinite(serverTotal) && serverTotal > 0 ? { ...calc, totalCentavos: serverTotal } : calc;
+    const cashC = cash === '' ? null : Math.round(Number(cash) * 100);
+    const cashOk = cashC !== null && Number.isFinite(cashC) && cashC >= bill.totalCentavos;
+    const change = cashOk ? cashC - bill.totalCentavos : null;
 
-  if (step === 'pay') {
-    const bill = calculateBill({ elapsedSeconds: frozen, packageHours: seat.session.packageHours, rates });
-    let change = null;
-    if (method === 'cash' && cash !== '') {
-      try { change = computeChange(bill.totalCentavos, cash); } catch { change = null; }
-    }
-    const ok = method === 'cash' ? change !== null : ref.trim().length > 0;
+    const submitPay = () => {
+      if (method === 'cash') {
+        if (cash === '') return setFormError('Enter the cash received.');
+        if (!Number.isFinite(cashC) || cashC <= 0) return setFormError('Enter a valid cash amount.');
+        if (cashC < bill.totalCentavos) return setFormError(`Cash received is less than the total (${formatPeso(bill.totalCentavos)}).`);
+        if (cashC > 10000000) return setFormError('That cash amount looks too large. Check it.');
+      } else {
+        const code = ref.trim();
+        if (!code) return setFormError('Enter the GCash reference number.');
+        if (code.length < 6) return setFormError('The reference number is too short.');
+        if (code.length > 60) return setFormError('The reference number is too long.');
+        if (!window.confirm('Did you check that this GCash payment arrived? Record it only after you see it in GCash.')) { setActing(''); return; }
+      }
+      clear();
+      onConfirm(seat, bill, method, {
+        frozen,
+        ref: ref.trim(),
+        cash: method === 'cash' ? cashC : null,
+        change: method === 'cash' ? change : 0,
+        qrId: method === 'gcash' && qr ? qr.id : null,
+        qrLabel: method === 'gcash' && qr ? qr.label : null,
+      });
+    };
+
     body = (
       <>
+        {errBox}
         <dl>
           <dt>Time in</dt><dd>{fmtTime(seat.session.startedAt)}</dd>
           <dt>Time out</dt><dd>{fmtTime(seat.session.startedAt + frozen * 1000)}</dd>
@@ -142,13 +202,14 @@ export default function Panel({
           <dt className="total">Total</dt><dd className="total">{formatPeso(bill.totalCentavos)}</dd>
         </dl>
         <div className="seg">
-          <button className={method === 'cash' ? 'on' : ''} onClick={() => setMethod('cash')}>Cash</button>
-          <button className={method === 'gcash' ? 'on' : ''} onClick={() => setMethod('gcash')}>GCash</button>
+          <button className={method === 'cash' ? 'on' : ''} disabled={busy} onClick={() => { setMethod('cash'); clear(); }}>Cash</button>
+          <button className={method === 'gcash' ? 'on' : ''} disabled={busy} onClick={() => { setMethod('gcash'); clear(); }}>GCash</button>
         </div>
         {method === 'cash' ? (
           <>
             <label>Cash received (₱)
-              <input type="number" min="0" value={cash} onChange={(e) => setCash(e.target.value)} />
+              <input type="number" min="0" step="0.01" inputMode="decimal" value={cash} disabled={busy}
+                onChange={(e) => { setCash(e.target.value); clear(); }} />
             </label>
             <p className="change">Change: {change === null ? '–' : formatPeso(change)}</p>
           </>
@@ -173,24 +234,11 @@ export default function Panel({
               )}
             </div>
             <label>GCash reference number
-              <input value={ref} onChange={(e) => setRef(e.target.value)} />
+              <input value={ref} maxLength={60} disabled={busy} onChange={(e) => { setRef(e.target.value); clear(); }} />
             </label>
           </>
         )}
-        <button
-          className="primary"
-          disabled={!ok}
-          onClick={() => onConfirm(seat, bill, method, {
-            frozen,
-            ref: ref.trim(),
-            cash: method === 'cash' ? Math.round(Number(cash) * 100) : null,
-            change: method === 'cash' ? change : 0,
-            qrId: method === 'gcash' && qr ? qr.id : null,
-            qrLabel: method === 'gcash' && qr ? qr.label : null,
-          })}
-        >
-          Record payment
-        </button>
+        <Btn name="pay" label="Record payment" busyLabel="Recording…" onClick={submitPay} />
         {big && qr && (
           <div className="payqr-overlay" onClick={() => setBig(false)} role="dialog" aria-label="GCash QR">
             <b>{formatPeso(bill.totalCentavos)}</b>
@@ -223,7 +271,7 @@ export default function Panel({
     <aside className="panel no-print">
       <header>
         <h2>{seat.name}</h2>
-        <button className="ghost" onClick={onClose} aria-label="Close">Close</button>
+        <button className="ghost" onClick={onClose} disabled={busy} aria-label="Close">Close</button>
       </header>
       {body}
     </aside>
