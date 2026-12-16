@@ -1,0 +1,11 @@
+﻿html[data-theme="dark"] .seat {
+  background: #161b25;
+  border-color: #2a3142;
+  box-shadow: 0 1px 2px rgba(0,0,0,.4);
+}
+html[data-theme="dark"] .seat:hover { filter: brightness(1.15); }
+html[data-theme="dark"] .seat .seat-name,
+html[data-theme="dark"] .seat .meta,
+html[data-theme="dark"] .seat .idle { color: #e6e8ee; }
+html[data-theme="dark"] .seat:not(.overtime) .timer { color: #e6e8ee; }
+html[data-theme="dark"] .seat .bar { background: #2a3142; }

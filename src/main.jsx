@@ -11,3 +11,5 @@ createRoot(document.getElementById('root')).render(
 
 import { initTheme } from './utils/theme';
 initTheme();
+
+import './utils/seat-dark.css';
