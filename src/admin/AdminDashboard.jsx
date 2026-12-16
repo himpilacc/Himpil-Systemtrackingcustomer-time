@@ -6,6 +6,8 @@ import ChangeRequests from '../components/ChangeRequests';
 import Reports from './Reports';
 import SeatManager from './SeatManager';
 import StaffAccounts from './StaffAccounts';
+import PaymentQr from './PaymentQr';
+import GcashPayments from './GcashPayments';
 import { can } from '../utils/auth';
 
 export default function AdminDashboard({ user, onLogout, ...data }) {
@@ -16,9 +18,11 @@ export default function AdminDashboard({ user, onLogout, ...data }) {
   const VIEWS = [
     ['floor', 'Floor'],
     ['history', 'Customer history'],
+    ['gcash', 'GCash payments'],
     ['reports', 'Daily report'],
     ['approvals', pending ? `Approvals (${pending})` : 'Approvals'],
     ['manage', 'Seats & rooms'],
+    ['qr', 'Payment QR'],
     ['staff', 'Staff accounts'],
   ];
 
@@ -32,6 +36,7 @@ export default function AdminDashboard({ user, onLogout, ...data }) {
       </nav>
       {view === 'floor' && <Floor user={user} {...data} />}
       {view === 'history' && <History sales={data.sales} />}
+      {view === 'gcash' && <GcashPayments sales={data.sales} />}
       {view === 'reports' && <Reports sales={data.sales} />}
       {view === 'approvals' && (
         <ChangeRequests
@@ -43,6 +48,7 @@ export default function AdminDashboard({ user, onLogout, ...data }) {
         />
       )}
       {view === 'manage' && <SeatManager seats={data.seats} setSeats={data.setSeats} now={data.now} />}
+      {view === 'qr' && <PaymentQr />}
       {view === 'staff' && can(user, 'staff') && <StaffAccounts user={user} />}
     </div>
   );

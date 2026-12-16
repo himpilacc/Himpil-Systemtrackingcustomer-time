@@ -30,6 +30,21 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
 
   const seat = panel && seats.find((s) => s.id === panel.id);
 
+  // The GCash QR in use, loaded fresh each time a payment screen opens
+  // (undefined = loading, null = the owner has not added one yet)
+  const [qr, setQr] = useState(undefined);
+  const payStep = panel?.step === 'pay';
+  const payId = panel?.id;
+  useEffect(() => {
+    if (!payStep) return undefined;
+    let stale = false;
+    setQr(undefined);
+    api.get('/payment-qr/active')
+      .then(({ data }) => { if (!stale) setQr(data || null); })
+      .catch(() => { if (!stale) setQr(null); });
+    return () => { stale = true; };
+  }, [payStep, payId]);
+
   const pick = (s) => {
     setError('');
     setPanel({ id: s.id, step: s.session ? 'live' : s.status === 'reserved' ? 'reserved' : 'start' });
@@ -79,7 +94,10 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
     run(async () => {
       const body = { method };
       if (method === 'cash') body.cash_received = extra.cash / 100; // the API expects pesos
-      else body.gcash_ref = extra.ref;
+      else {
+        body.gcash_ref = extra.ref;
+        if (extra.qrId) body.qr_id = extra.qrId; // the QR the customer was shown
+      }
       const { data } = await api.post(`/stays/${s.session.stayId}/pay`, body);
       const p = data.payment;
       const st = data.stay;
@@ -96,6 +114,8 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
         total: p.amount_centavos,
         method,
         ref: p.gcash_ref,
+        qrId: p.payment_qr_id ?? null,
+        qrLabel: extra.qrLabel ?? null,
         cash: extra.cash,
         change: extra.change,
         staff: user.name,
@@ -164,6 +184,7 @@ export default function Floor({ seats, setSeats, setSales, user, now }) {
 
       {seat && (
         <Panel key={seat.id + panel.step} seat={seat} step={panel.step} frozen={panel.frozen} sale={panel.sale} now={now}
+          qr={qr}
           onClose={() => setPanel(null)} onStart={start} onEnd={end} onConfirm={confirm}
           onReserve={reserve} onCancelReserve={cancelReservation} onStep={goStep} />
       )}

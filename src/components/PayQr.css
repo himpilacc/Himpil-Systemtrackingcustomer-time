@@ -1,0 +1,7 @@
+.payqr { text-align: center; margin: 8px 0 12px; }
+.payqr img { display: block; width: 100%; max-width: 260px; height: auto; margin: 0 auto 8px; padding: 8px; box-sizing: border-box; background: #fff; border: 1px solid #dde3ec; border-radius: 12px; cursor: zoom-in; }
+.payqr .payqr-amt { font-size: 22px; font-weight: 700; margin: 4px 0; }
+.payqr-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgba(15, 23, 42, .9); cursor: zoom-out; text-align: center; }
+.payqr-overlay img { width: min(92vw, 70vh); height: auto; padding: 14px; box-sizing: border-box; background: #fff; border-radius: 16px; }
+.payqr-overlay b { color: #fff; font-size: 30px; }
+.payqr-overlay span { color: #dbe3f0; }

@@ -3,9 +3,10 @@ import { calculateBill, computeChange, formatPeso, packageList } from '../utils/
 import { printReceipt, fmtTime } from '../utils/receipt';
 import { RATES, clock, info } from '../utils/common';
 import { arriveText, isLate, lateMinutes, toLocalInput } from '../utils/reservations';
+import './PayQr.css';
 
 export default function Panel({
-  seat, step, frozen, sale, now,
+  seat, step, frozen, sale, now, qr,
   onClose, onStart, onEnd, onConfirm, onReserve, onCancelReserve, onStep,
 }) {
   const rates = RATES[seat.type];
@@ -16,6 +17,7 @@ export default function Panel({
   const [method, setMethod] = useState('cash');
   const [cash, setCash] = useState('');
   const [ref, setRef] = useState('');
+  const [big, setBig] = useState(false);
   const [rName, setRName] = useState('');
   const [rPhone, setRPhone] = useState('');
   const [rWhen, setRWhen] = useState(() => toLocalInput(Date.now() + 30 * 60000));
@@ -151,9 +153,29 @@ export default function Panel({
             <p className="change">Change: {change === null ? '–' : formatPeso(change)}</p>
           </>
         ) : (
-          <label>GCash reference number
-            <input value={ref} onChange={(e) => setRef(e.target.value)} />
-          </label>
+          <>
+            <div className="payqr">
+              {qr === undefined && <p className="meta">Loading the QR…</p>}
+              {qr === null && (
+                <p className="meta">
+                  No GCash QR has been set yet. The owner can add one under Payment QR.
+                  You can still record the payment below.
+                </p>
+              )}
+              {qr && (
+                <>
+                  <img src={qr.image} alt={`GCash QR: ${qr.label}`} onClick={() => setBig(true)} />
+                  <p className="payqr-amt">Amount to pay: {formatPeso(bill.totalCentavos)}</p>
+                  <p className="meta">
+                    Tap the QR to enlarge it. Check that the payment arrived in GCash before you record it.
+                  </p>
+                </>
+              )}
+            </div>
+            <label>GCash reference number
+              <input value={ref} onChange={(e) => setRef(e.target.value)} />
+            </label>
+          </>
         )}
         <button
           className="primary"
@@ -163,10 +185,19 @@ export default function Panel({
             ref: ref.trim(),
             cash: method === 'cash' ? Math.round(Number(cash) * 100) : null,
             change: method === 'cash' ? change : 0,
+            qrId: method === 'gcash' && qr ? qr.id : null,
+            qrLabel: method === 'gcash' && qr ? qr.label : null,
           })}
         >
           Record payment
         </button>
+        {big && qr && (
+          <div className="payqr-overlay" onClick={() => setBig(false)} role="dialog" aria-label="GCash QR">
+            <b>{formatPeso(bill.totalCentavos)}</b>
+            <img src={qr.image} alt={`GCash QR: ${qr.label}`} />
+            <span>Tap anywhere to close</span>
+          </div>
+        )}
       </>
     );
   }
