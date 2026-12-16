@@ -1,0 +1,6 @@
+.rp .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.rp-spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:rpspin .7s linear infinite}
+@keyframes rpspin{to{transform:rotate(360deg)}}
+.rp-ok{margin:8px 0;padding:8px 10px;border-radius:8px;background:#e8f7ee;color:#116a3a;font-size:.9rem}
+.rp-err{margin:8px 0;padding:8px 10px;border-radius:8px;background:#fdecec;color:#b42318;font-size:.9rem}
+.rp button:disabled{opacity:.6;cursor:not-allowed}
