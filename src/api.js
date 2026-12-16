@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { setClockOffset } from './utils/clock';
 
 const KEY = 'himpil_token';
 
@@ -19,6 +20,17 @@ export const clearToken = () => localStorage.removeItem(KEY);
 
 export const errMsg = (e) =>
   e.response?.data?.message || (e.request ? 'Cannot reach the server' : 'Something went wrong');
+
+// Learn the server's clock so every timer on this device matches it.
+// If the server has no /time route yet, the old offset is kept and nothing breaks.
+export const syncClock = async () => {
+  try {
+    const t0 = Date.now();
+    const { data } = await api.get('/time');
+    const t1 = Date.now();
+    if (typeof data?.now === 'number') setClockOffset(data.now + (t1 - t0) / 2 - t1);
+  } catch { /* keep the previous offset */ }
+};
 
 // Server seat -> the seat shape the existing screens use
 export const mapSeat = (s) => {

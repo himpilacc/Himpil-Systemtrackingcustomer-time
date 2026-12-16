@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_RATES, calculateBill } from './billing';
+import { nowMs } from './clock';
+import { syncClock } from '../api';
 
 export const TYPES = { seat: 'Seat', private: 'Private room', meeting: 'Meeting room' };
 
@@ -82,11 +84,14 @@ export function useStored(key, init) {
   return [v, setV];
 }
 
+// The current time on the SERVER's clock, ticking every second
 export function useNow() {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(nowMs());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    syncClock();
+    const sync = setInterval(syncClock, 5 * 60000);
+    const t = setInterval(() => setNow(nowMs()), 1000);
+    return () => { clearInterval(t); clearInterval(sync); };
   }, []);
   return now;
 }
