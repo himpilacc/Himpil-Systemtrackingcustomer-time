@@ -1,0 +1,58 @@
+import axios from 'axios';
+
+const KEY = 'himpil_token';
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api',
+  headers: { Accept: 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem(KEY);
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const saveToken = (t) => localStorage.setItem(KEY, t);
+export const hasToken = () => !!localStorage.getItem(KEY);
+export const clearToken = () => localStorage.removeItem(KEY);
+
+export const errMsg = (e) =>
+  e.response?.data?.message || (e.request ? 'Cannot reach the server' : 'Something went wrong');
+
+// Server seat -> the seat shape the existing screens use
+export const mapSeat = (s) => {
+  const st = s.open_stay;
+  return {
+    id: String(s.id),
+    apiId: s.id,
+    name: s.name,
+    type: s.type,
+    status: st ? 'occupied' : 'available',
+    session: st
+      ? {
+          stayId: st.id,
+          customer: st.customer_name,
+          packageHours: st.package_hours,
+          startedAt: Date.parse(st.started_at),
+          endedAt: st.ended_at ? Date.parse(st.ended_at) : null,
+          state: st.status, // active | ended
+          totalCentavos: st.total_centavos,
+        }
+      : null,
+    reservation: null, // reservations are not on the server yet
+  };
+};
+
+// Server rate plans -> the RATES shape in common.js
+export const mapRates = (plans) =>
+  Object.fromEntries(
+    plans.map((p) => [
+      p.type,
+      {
+        packages: Object.fromEntries(Object.entries(p.packages).map(([h, v]) => [Number(h), Number(v)])),
+        proRataPerHour: Number(p.pro_rata_per_hour),
+        overtimePerHour: Number(p.overtime_per_hour),
+      },
+    ])
+  );
