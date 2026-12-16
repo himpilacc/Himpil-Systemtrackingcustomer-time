@@ -7,9 +7,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const row = (a, b) => `<div class="r"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
 const hms = (s) => [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((v) => String(v).padStart(2, '0')).join(':');
 
-// Opens a receipt sized for A4 paper (Epson L3310) and triggers the print dialog.
+// Opens a 58mm-wide thermal receipt and triggers the browser print dialog.
 export function printReceipt(sale) {
-  const w = window.open('', '_blank', 'width=800,height=900');
+  const w = window.open('', '_blank', 'width=320,height=640');
   if (!w) { alert('Please allow pop-ups to print receipts.'); return; }
   const lines = [
     row('Receipt', sale.id),
@@ -31,19 +31,13 @@ export function printReceipt(sale) {
     row('Staff', sale.staff),
   ].join('');
   w.document.write(`<!doctype html><html><head><title>${esc(sale.id)}</title><style>
-    @page { size: A4; margin: 15mm; }
-    html, body { margin: 0; padding: 0; color: #000; background: #fff; }
-    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .sheet { width: 80mm; padding: 4mm; font: 13px/1.6 monospace; }
-    .c { text-align: center; }
-    .r { display: flex; justify-content: space-between; gap: 8px; }
-    .b { font-weight: bold; font-size: 16px; }
-    hr { border: 0; border-top: 1px dashed #000; margin: 8px 0; }
+    @page { size: 58mm auto; margin: 0; }
+    body { width: 58mm; margin: 0; padding: 3mm; font: 12px/1.5 monospace; color: #000; }
+    .c { text-align: center; } .r { display: flex; justify-content: space-between; gap: 6px; }
+    .b { font-weight: bold; font-size: 14px; } hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   </style></head><body>
-    <div class="sheet">
-      <div class="c b">HIMPIL</div><div class="c">Co-Working Space</div><hr>${lines}<hr>
-      <div class="c">Thank you!</div>
-    </div>
+    <div class="c b">HIMPIL</div><div class="c">Co-Working Space</div><hr>${lines}<hr>
+    <div class="c">Thank you!</div>
   </body></html>`);
   w.document.close();
   setTimeout(() => { w.focus(); w.print(); w.close(); }, 300);
